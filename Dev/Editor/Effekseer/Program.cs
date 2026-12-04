@@ -140,7 +140,16 @@ namespace Effekseer
 
 				if (output != string.Empty)
 				{
-					Core.SaveTo(output);
+					if (output.EndsWith(".efkproj", StringComparison.OrdinalIgnoreCase))
+					{
+						// Sokol.NET: the XML project itself (what a person or a model reads and edits)
+						Core.Root.SetFullPath(System.IO.Path.GetFullPath(output));
+						Core.SaveAsXmlDocument(Core.Root).Save(output);
+					}
+					else
+					{
+						Core.SaveTo(output);
+					}
 				}
 
 				if (export != string.Empty)
