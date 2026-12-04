@@ -159,6 +159,13 @@ namespace Effekseer.GUI
 
 		public static Network Network;
 
+		/// <summary>
+		/// Sokol.NET: the live link given on the command line (--connect host:port), set before Initialize. The editor then
+		/// connects at once and sends the effect on load and on every edit; that session does not save the network settings.
+		/// </summary>
+		public static string LinkTarget = null;
+		public static int LinkPort = 0;
+
 		internal static swig.Vec2 WindowSize = new swig.Vec2(1280, 720);
 
 		internal static bool DoesChangeColorOnChangedValue = true;
@@ -363,6 +370,16 @@ namespace Effekseer.GUI
 			
 			Network = new Network();
 			Network.Load();
+			if (LinkPort > 0)
+			{
+				Network.Target = string.IsNullOrEmpty(LinkTarget) ? "127.0.0.1" : LinkTarget;
+				Network.Port = LinkPort;
+				Network.AutoConnect = true;
+				Network.SendOnLoad = true;
+				Network.SendOnEdit = true;
+				Network.SendOnSave = true;
+				Network.Connect();
+			}
 
 			Command.CommandManager.Changed += OnChanged;
 
@@ -490,7 +507,7 @@ namespace Effekseer.GUI
 				effectViewer.DispatchDisposed();
 			}
 
-			Network.Save();
+			if (LinkPort <= 0) Network.Save();
 			Shortcuts.SeveShortcuts();
 			RecentFiles.SaveRecentConfig();
 

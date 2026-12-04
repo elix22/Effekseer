@@ -1,0 +1,98 @@
+name: Effekseer Editor for Sokol.NET
+
+# The sokol-dev branch only (master mirrors upstream, whose build.yml is disabled here). Builds the Effekseer editor from
+# this branch - the runtime commit Sokol.NET's ext/effekseer uses, plus the --connect option the GameEditor launches it
+# with - and publishes it as a pre-release named after the commit.
+on:
+  push:
+    branches: [ sokol-dev ]
+  workflow_dispatch:
+
+permissions:
+  contents: write   # the release
+
+concurrency:
+  group: sokol-editor-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  mac:
+    name: Editor macOS (arm64, x64)
+    runs-on: macos-15
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python3 -m pip install setuptools pillow cmake==3.31.6
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 1
+      - run: |
+          git lfs install
+          git lfs pull
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build and package
+        run: PACKAGEING_FOR_MAC=1 python3 build.py
+      - name: Zip the apps
+        run: |
+          for ARCH in arm64 x64; do
+            (cd build/macos-packaging/osx-$ARCH && ditto -c -k --keepParent Effekseer.app ../../../Effekseer-Editor-macOS-$ARCH.zip)
+          done
+          ls -l Effekseer-Editor-macOS-*.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-macos
+          path: Effekseer-Editor-macOS-*.zip
+          retention-days: 30
+
+  windows:
+    name: Editor Windows (x64)
+    runs-on: windows-2022
+    steps:
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install setuptools pillow
+      - uses: actions/checkout@v4
+        with:
+          submodules: true
+          fetch-depth: 1
+      - run: |
+          git lfs install
+          git lfs pull
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '9.0.x'
+      - name: Build
+        run: python build.py from_ci
+        shell: cmd
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path Dev/release/* -DestinationPath Effekseer-Editor-Windows-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: editor-windows
+          path: Effekseer-Editor-Windows-x64.zip
+          retention-days: 30
+
+  release:
+    name: Publish the pre-release
+    needs: [ mac, windows ]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Release sokol-editor-<commit>
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="sokol-editor-${GITHUB_SHA::8}"
+          ls -l dist
+          gh release create "$TAG" dist/* --repo "${{ github.repository }}" --target "${{ github.sha }}" --prerelease \
+            --title "Effekseer editor for Sokol.NET (${GITHUB_SHA::8})" \
+            --notes "The Effekseer editor built from sokol-dev at ${{ github.sha }} (the runtime of Sokol.NET's ext/effekseer). Adds --connect host:port: the GameEditor's live link."

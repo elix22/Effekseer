@@ -86,6 +86,18 @@ namespace Effekseer
 				{
 					materialCache = true;
 				}
+				else if (args[i] == "--connect")
+				{
+					// Sokol.NET: connect the Network panel to host:port at once (the GameEditor's live link)
+					i++;
+					if (i < args.Length)
+					{
+						var parts = args[i].Split(':');
+						GUI.Manager.LinkTarget = parts[0];
+						if (parts.Length > 1 && int.TryParse(parts[1], out int linkPort)) GUI.Manager.LinkPort = linkPort;
+						else GUI.Manager.LinkPort = 60000;
+					}
+				}
 				else
 				{
 					input = args[i];
